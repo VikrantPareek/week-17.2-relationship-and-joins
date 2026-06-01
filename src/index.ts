@@ -12,17 +12,31 @@ let client = new Pool({
 client.connect();
 
 app.post("/signup", async (req, res) => {
-  let { username, password } = req.body;
-  let Query = "INSERT INTO stores (username, password) VALUES($1,$2)";
+  let { username, password, vname, vpass } = req.body;
+  let Query =
+    "INSERT INTO stores (username, password) VALUES($1,$2) RETURNING id";
   let Values = [username, password];
+  let AddressQuery =
+    "INSERT INTO vendors (vname, vpass, v_id) VALUES ($1,$2,$3)";
   try {
-    await client.query(Query, Values);
+    await client.query("BEGIN");
+    let response = await client.query(Query, Values);
+    let id = response.rows[0].id;
+    let AddValues = [vname, vpass, id];
+    await new Promise((r) =>
+      setTimeout(() => {
+        r(1+1);
+      }, 2000),
+    );
+    await client.query(AddressQuery, AddValues);
+    await client.query("COMMIT");
+    return res.json({
+      message: "You are signed up!",
+    });
   } catch (e) {
-    res.json({ message: "Some error" });
+    await client.query("ROLLBACK")
+    return res.json({ message: "Some error" });
   }
-  res.json({
-    message: "You are signed up!",
-  });
 });
 
 app.listen(3000);
